@@ -18,31 +18,31 @@ import type { WizardTarget } from './ConnectFleetV2'
 // V3 Connect Fleet (2026-11-24). Four steps — ELD · TMS · Fleet & sync · Fuel
 // card — each one independent and saved as soon as it's completed:
 //  · ELD and TMS connect the moment their credentials validate.
-//  · Fleet walks Cabins → Drivers → Trailers → Data range, and the data range
-//    carries the sync-time notice and the "Start sync" button, so the sync
-//    starts from this step (no separate confirmation / review step).
+//  · Fleet has the data range on top (a select with the sync-time notice)
+//    and Cabins / Drivers / Trailers tabs below. "Next" walks the tabs and,
+//    on Trailers, becomes "Start sync" — the sync starts from this step (no
+//    separate confirmation / review step).
 //  · Fuel card is the last step; finishing it closes the wizard. The sync
 //    keeps running meanwhile (strip under the stepper).
-// Navigation: every step in the stepper (and every fleet sub-step) is
-// clickable, and "Back to X" lives in the footer instead of a header arrow.
+// Navigation: every step in the stepper (and every fleet tab) is clickable, and "Back to X" lives in the footer instead of a header arrow.
 type Step =
   | 'eld' | 'eld-cred' | 'eld-other'
   | 'tms' | 'tms-cred' | 'tms-other'
-  | 'cabins' | 'drivers' | 'trailers' | 'range'
+  | 'fleet'
   | 'add-cab' | 'add-trailer' | 'add-driver'
   | 'fuel' | 'fuel-add' | 'fuel-privacy' | 'fuel-custom'
 
 type SourceType = 'eld' | 'tms'
 type StepState = 'todo' | 'done' | 'pending'
+type FleetTab = 'cabins' | 'drivers' | 'trailers'
 
 const eldList = ELD_PROVIDERS.filter((p) => SUPPORTED_ELD.includes(p.name))
 const tmsList = TMS_PROVIDERS.filter((p) => SUPPORTED_TMS.includes(p.name))
 
-const FLEET_SUBSTEPS: [Step, string][] = [
+const FLEET_TABS: [FleetTab, string][] = [
   ['cabins', 'Cabins'],
   ['drivers', 'Drivers'],
   ['trailers', 'Trailers'],
-  ['range', 'Data range & sync'],
 ]
 
 const BACK: Partial<Record<Step, Step>> = {
@@ -51,11 +51,8 @@ const BACK: Partial<Record<Step, Step>> = {
   tms: 'eld',
   'tms-cred': 'tms',
   'tms-other': 'tms',
-  cabins: 'tms',
-  drivers: 'cabins',
-  trailers: 'drivers',
-  range: 'trailers',
-  fuel: 'range',
+  fleet: 'tms',
+  fuel: 'fleet',
   'fuel-add': 'fuel',
   'fuel-privacy': 'fuel-add',
   'fuel-custom': 'fuel-privacy',
@@ -64,10 +61,7 @@ const BACK: Partial<Record<Step, Step>> = {
 const STEP_NAME: Partial<Record<Step, string>> = {
   eld: 'ELD',
   tms: 'TMS',
-  cabins: 'Cabins',
-  drivers: 'Drivers',
-  trailers: 'Trailers',
-  range: 'Data range',
+  fleet: 'Fleet',
   fuel: 'Fuel card',
   'fuel-add': 'Add fuel card',
   'fuel-privacy': 'Privacy',
@@ -93,9 +87,8 @@ const initials = (name: string) =>
 function firstPendingStep(ob: OnboardingState): Step {
   if (!ob.eld) return 'eld'
   if (!ob.tms) return 'tms'
-  if (!ob.fleetDone) return 'cabins'
   const syncDecided = ob.syncStarted || (ob.eld.status === 'unsupported' && (!!ob.range || ob.rangeDeferred))
-  if (!syncDecided) return 'range'
+  if (!ob.fleetDone || !syncDecided) return 'fleet'
   return 'fuel'
 }
 
@@ -106,9 +99,8 @@ function fromTarget(t: WizardTarget | undefined, ob: OnboardingState): Step {
     case 'tms':
       return 'tms'
     case 'fleet':
-      return 'cabins'
     case 'range':
-      return 'range'
+      return 'fleet'
     case 'fuel':
       return 'fuel'
     default:
@@ -144,6 +136,7 @@ export default function ConnectFleetV3({
   const [provider, setProvider] = useState<Provider | null>(null)
   const [otherPrefill, setOtherPrefill] = useState('')
   const [query, setQuery] = useState('')
+  const [fleetTab, setFleetTab] = useState<FleetTab>('cabins')
   const [range, setRange] = useState<PeriodKey>(ob.range ?? '3m')
   const [rangeOpen, setRangeOpen] = useState(false)
   const [cardProvider, setCardProvider] = useState('')
@@ -174,7 +167,7 @@ export default function ConnectFleetV3({
   const TOP: { label: string; state: StepState; entry: Step }[] = [
     { label: 'ELD', state: srcState('eld'), entry: 'eld' },
     { label: 'TMS', state: srcState('tms'), entry: 'tms' },
-    { label: 'Fleet & sync', state: fleetState, entry: ob.fleetDone ? 'range' : 'cabins' },
+    { label: 'Fleet & sync', state: fleetState, entry: 'fleet' },
     { label: 'Fuel card', state: fuelState, entry: 'fuel' },
   ]
   const anySaved = TOP.some((t) => t.state !== 'todo') || ob.cabins.length > 0
@@ -190,7 +183,7 @@ export default function ConnectFleetV3({
     onConnectIntegration?.(type, provider.name, provider.mono, label)
     const src = { status: 'connected' as const, name: provider.name, mono: provider.mono, label }
     onChange(type === 'eld' ? { eld: src } : { tms: src })
-    go(type === 'eld' ? 'tms' : 'cabins')
+    go(type === 'eld' ? 'tms' : 'fleet')
   }
   const openOther = (type: SourceType, prefill = '') => {
     setOtherPrefill(prefill)
@@ -200,7 +193,7 @@ export default function ConnectFleetV3({
     onRequest(type, name)
     const src = { status: 'unsupported' as const, name, mono: initials(name) }
     onChange(type === 'eld' ? { eld: src } : { tms: src })
-    go(type === 'eld' ? 'tms' : 'cabins')
+    go(type === 'eld' ? 'tms' : 'fleet')
   }
 
   // ---------- Fleet ----------
@@ -241,11 +234,15 @@ export default function ConnectFleetV3({
             trailers: ob.trailers.filter((x) => x !== name),
           },
     )
-  // Leaving Trailers saves the fleet (nothing in it is required without an ELD/TMS).
-  const saveFleet = () => {
-    onChange({ fleetDone: true, fleetDeferred: !sourcesText })
-    go('range')
+  const openTab = (t: FleetTab) => {
+    setQuery('')
+    setFleetTab(t)
+    setStep('fleet')
   }
+  // Starting the sync (or saving it for when the ELD connects) saves the fleet
+  // and the range together; nothing in the fleet is required without an ELD/TMS.
+  const saveFleet = (patch: Partial<OnboardingState>) =>
+    onChange({ fleetDone: true, fleetDeferred: !sourcesText, ...patch })
 
   // ---------- Fuel card ----------
   const requestEfRoutingCard = () => {
@@ -263,13 +260,15 @@ export default function ConnectFleetV3({
   }
 
   // ---------- Shared bits ----------
-  const foot = (primary?: ReactNode, extra?: ReactNode) => {
+  const foot = (primary?: ReactNode, extra?: ReactNode, backTo?: [string, () => void]) => {
     const back = BACK[step]
+    const target: [string, () => void] | null =
+      backTo ?? (back ? [STEP_NAME[back] ?? '', () => (back === 'fleet' ? openTab('trailers') : go(back))] : null)
     return (
       <div className="modal-foot cfm3-foot">
-        {back ? (
-          <button className="cfm3-back" onClick={() => go(back)}>
-            <ChevronLeft size={16} /> Back to {STEP_NAME[back]}
+        {target ? (
+          <button className="cfm3-back" onClick={target[1]}>
+            <ChevronLeft size={16} /> Back to {target[0]}
           </button>
         ) : (
           <span className="cfm3-foot-spacer" />
@@ -327,11 +326,11 @@ export default function ConnectFleetV3({
         </div>
         {foot(
           current ? (
-            <button className="btn-pill" onClick={() => go(type === 'eld' ? 'tms' : 'cabins')}>
+            <button className="btn-pill" onClick={() => go(type === 'eld' ? 'tms' : 'fleet')}>
               Next: {type === 'eld' ? 'TMS' : 'Fleet'} <ChevronRight size={15} />
             </button>
           ) : (
-            <button className="btn-text" onClick={() => go(type === 'eld' ? 'tms' : 'cabins')}>
+            <button className="btn-text" onClick={() => go(type === 'eld' ? 'tms' : 'fleet')}>
               Skip for now
             </button>
           ),
@@ -402,31 +401,12 @@ export default function ConnectFleetV3({
     )
   }
 
-  // Fleet sub-stepper: Cabins → Drivers → Trailers → Data range & sync.
-  const fleetSub = (
-    <div className="cfm3-sub" role="tablist" aria-label="Fleet steps">
-      {FLEET_SUBSTEPS.map(([s, l], i) => {
-        const cur = FLEET_SUBSTEPS.findIndex(([x]) => x === step)
-        return (
-          <button
-            key={s}
-            role="tab"
-            aria-selected={s === step}
-            className={`cfm3-sub-item ${s === step ? 'active' : ''} ${i < cur ? 'done' : ''}`}
-            onClick={() => go(s)}
-          >
-            <span className="cfm3-sub-n">{i < cur ? <Check size={10} strokeWidth={3} /> : i + 1}</span>
-            {l}
-            {s === 'cabins' && ob.cabins.length > 0 && <span className="cfm3-sub-count">{ob.cabins.length}</span>}
-            {s === 'drivers' && allDrivers.length > 0 && <span className="cfm3-sub-count">{allDrivers.length}</span>}
-            {s === 'trailers' && ob.trailers.length > 0 && (
-              <span className="cfm3-sub-count">{ob.trailers.length}</span>
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
+  // Fleet tabs: Cabins · Drivers · Trailers ("Next" walks them in order).
+  const fleetCount: Record<FleetTab, number> = {
+    cabins: ob.cabins.length,
+    drivers: allDrivers.length,
+    trailers: ob.trailers.length,
+  }
 
   const fleetIntro = sourcesText
     ? `We found these in ${sourcesText}. Choose what to analyze and add anything that's missing.`
@@ -519,136 +499,11 @@ export default function ConnectFleetV3({
           </>
         )}
 
-        {/* ---------- Fleet · Cabins ---------- */}
-        {step === 'cabins' && (
+        {/* ---------- Fleet & sync: data range on top, Cabins / Drivers / Trailers tabs below ---------- */}
+        {step === 'fleet' && (
           <>
             <div className="modal-body">
-              {fleetSub}
-              <p className="cfm-sub">{fleetIntro}</p>
-              {selectList(cabinsShown, ob.cabins, 'cabins', cabinPool.length)}
-            </div>
-            {foot(
-              <button className="btn-pill" disabled={cabinsMissing} onClick={() => go('drivers')}>
-                Next: Drivers <ChevronRight size={15} />
-              </button>,
-              cabinsMissing ? <span className="cfm-foot-msg">Select at least one cabin</span> : undefined,
-            )}
-          </>
-        )}
-
-        {/* ---------- Fleet · Drivers ---------- */}
-        {step === 'drivers' && (
-          <>
-            <div className="modal-body">
-              {fleetSub}
-              {allDrivers.length > 0 && (
-                <div className="tf-search">
-                  <Search size={15} color="var(--text-muted)" />
-                  <input placeholder="Search driver..." value={query} onChange={(e) => setQuery(e.target.value)} />
-                </div>
-              )}
-              <div className="lc-bar">
-                <span className="lc-count">{allDrivers.length} drivers will be integrated</span>
-                <button className="lc-selectall" onClick={() => go('add-driver')}>
-                  <Plus size={13} /> Add driver
-                </button>
-              </div>
-              {allDrivers.length === 0 ? (
-                <p className="mf-empty">
-                  {sourcesText
-                    ? 'No drivers yet. Invite your drivers by email.'
-                    : "Nothing to do here for now — your drivers come in from your ELD once it's connected."}
-                </p>
-              ) : (
-                <div className="tf-scroll lc-list">
-                  {driversShown.map((d) => (
-                    <div key={d.id} className="lc-row static">
-                      <UserPlus size={14} className="lc-drv-icon" />
-                      <span className="lc-id">{d.name}</span>
-                      {d.manual && <span className="cfm-new-chip">Invited</span>}
-                      {d.manual && (
-                        <button
-                          className="lc-undo"
-                          onClick={() => onChange({ manualDrivers: ob.manualDrivers.filter((m) => m.id !== d.id) })}
-                          aria-label={`Remove ${d.name}`}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            {foot(
-              <button className="btn-pill" onClick={() => go('trailers')}>
-                Next: Trailers <ChevronRight size={15} />
-              </button>,
-            )}
-          </>
-        )}
-
-        {/* ---------- Fleet · Trailers ---------- */}
-        {step === 'trailers' && (
-          <>
-            <div className="modal-body">
-              {fleetSub}
-              <p className="cfm-sub">
-                Trailers let us match each load to the equipment that hauled it. Choose the ones to analyze.
-              </p>
-              {selectList(trailersShown, ob.trailers, 'trailers', trailerPool.length)}
-            </div>
-            {foot(
-              <button className="btn-pill" onClick={saveFleet}>
-                Next: Data range <ChevronRight size={15} />
-              </button>,
-            )}
-          </>
-        )}
-
-        {/* ---------- Manual equipment / drivers (same forms as My Company) ---------- */}
-        {step === 'add-cab' && (
-          <div className="modal-body">
-            <AddCabForm
-              takenNames={cabinPool}
-              onCancel={() => go('cabins')}
-              onAdd={(cab) => {
-                onChange({ manualCabins: [...ob.manualCabins, cab], cabins: [...ob.cabins, cab.name] })
-                go('cabins')
-              }}
-            />
-          </div>
-        )}
-        {step === 'add-trailer' && (
-          <div className="modal-body">
-            <AddTrailerForm
-              takenNames={trailerPool}
-              onCancel={() => go('trailers')}
-              onAdd={(t) => {
-                onChange({ manualTrailers: [...ob.manualTrailers, t], trailers: [...ob.trailers, t.name] })
-                go('trailers')
-              }}
-            />
-          </div>
-        )}
-        {step === 'add-driver' && (
-          <div className="modal-body">
-            <AddDriverForm
-              takenEmails={ob.manualDrivers.map((d) => d.name)}
-              onCancel={() => go('drivers')}
-              onAdd={({ email }) => {
-                onChange({ manualDrivers: [...ob.manualDrivers, { id: `DRV-NEW-${Date.now()}`, name: email }] })
-                go('drivers')
-              }}
-            />
-          </div>
-        )}
-
-        {/* ---------- Fleet · Data range & sync (the sync starts here) ---------- */}
-        {step === 'range' && (
-          <>
-            <div className="modal-body cfm-period">
-              {fleetSub}
+              {/* Data range + sync-time notice (the sync starts from this step). */}
               {ob.syncStarted ? (
                 <div className="cfm3-sync ok">
                   <span className="cfm3-sync-ico">
@@ -657,26 +512,19 @@ export default function ConnectFleetV3({
                   <div>
                     <b>
                       {syncing
-                        ? `Syncing ${labelForPeriod(ob.range ?? '3m')} · ${Math.round(progress)}%`
+                        ? `Syncing ${labelForPeriod(ob.range ?? '3m').toLowerCase()} · ${Math.round(progress)}%`
                         : `${labelForPeriod(ob.range ?? '3m')} synced`}
                     </b>
                     <span>
                       {syncing
-                        ? 'It keeps running if you continue or close this window — your dashboard fills in oldest to newest.'
-                        : 'Add more history anytime from Manage Fleet.'}
+                        ? 'It keeps running if you continue or close this window. Change your fleet or add history anytime from Manage Fleet.'
+                        : 'Change your fleet or add more history anytime from Manage Fleet.'}
                     </span>
                   </div>
                 </div>
               ) : (
-                <>
-                  <p className="cfm-sub">
-                    {eldConnected
-                      ? 'How much history should we pull to build your operation? You can add more later from Manage Fleet.'
-                      : eldBlocked
-                        ? "Your ELD isn't connected yet, so nothing syncs now. Pick the range we'll sync as soon as it's ready — or decide later and we'll pull 3 months."
-                        : 'Connect your ELD first — your operation is read from it. You can still pick the range now.'}
-                  </p>
-                  <div className="field">
+                <div className="cfm3-range">
+                  <div className="cfm3-range-row">
                     <label>Data range</label>
                     <div className="cfm-select">
                       <button className="cfm-select-trigger" onClick={() => setRangeOpen((o) => !o)}>
@@ -697,7 +545,9 @@ export default function ConnectFleetV3({
                                 }}
                               >
                                 {p.label}
-                                <span className="cfm3-opt-time">~{fmtMinutes(syncMinutes(p.key)).replace('about ', '')}</span>
+                                <span className="cfm3-opt-time">
+                                  ~{fmtMinutes(syncMinutes(p.key)).replace('about ', '')}
+                                </span>
                                 {range === p.key && <Check size={15} />}
                               </button>
                             ))}
@@ -706,82 +556,213 @@ export default function ConnectFleetV3({
                       )}
                     </div>
                   </div>
-                  {/* Sync-time notice: the confirmation lives here, not in a separate step. */}
-                  {eldConnected && (
-                    <div className={`cfm3-sync ${syncMinutes(range) >= 30 ? 'warn' : ''}`}>
-                      <span className="cfm3-sync-ico">
-                        {syncMinutes(range) >= 30 ? <AlertTriangle size={16} /> : <Clock size={16} />}
-                      </span>
-                      <div>
-                        <b>
-                          Syncing {labelForPeriod(range).toLowerCase()} takes {fmtMinutes(syncMinutes(range))}
-                        </b>
-                        <span>
-                          {syncMinutes(range) >= 30
-                            ? 'That’s a long first sync. Consider 3 months now and add more history later from Manage Fleet. '
-                            : ''}
-                          It runs in the background: you can pick your fuel card or close this window, and your
-                          dashboard fills in oldest to newest.
-                        </span>
-                      </div>
+                  <p className={`cfm3-range-note ${eldConnected && syncMinutes(range) >= 30 ? 'warn' : ''}`}>
+                    {eldConnected ? (
+                      syncMinutes(range) >= 30 ? (
+                        <>
+                          <AlertTriangle size={13} /> Syncing {labelForPeriod(range).toLowerCase()} takes{' '}
+                          {fmtMinutes(syncMinutes(range))}. Consider 3 months now and add more later from Manage
+                          Fleet.
+                        </>
+                      ) : (
+                        <>
+                          <Clock size={13} /> Syncing {labelForPeriod(range).toLowerCase()} takes{' '}
+                          {fmtMinutes(syncMinutes(range))}. It runs in the background — your dashboard fills in
+                          oldest to newest.
+                        </>
+                      )
+                    ) : eldBlocked ? (
+                      <>
+                        <Clock size={13} /> Your ELD isn&apos;t connected yet: we&apos;ll sync this range as soon as
+                        it&apos;s ready.
+                      </>
+                    ) : (
+                      <>
+                        <Clock size={13} /> Connect your ELD to start syncing — your operation is read from it.
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
+
+              <div className="cfm-fleet-tabs" role="tablist" aria-label="Fleet">
+                {FLEET_TABS.map(([k, l]) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    aria-selected={fleetTab === k}
+                    className={`mf-tab ${fleetTab === k ? 'active' : ''}`}
+                    onClick={() => openTab(k)}
+                  >
+                    {l} <span className="mf-tab-count">{fleetCount[k]}</span>
+                  </button>
+                ))}
+              </div>
+
+              {fleetTab === 'cabins' && (
+                <>
+                  <p className="cfm-sub">{fleetIntro}</p>
+                  {selectList(cabinsShown, ob.cabins, 'cabins', cabinPool.length)}
+                </>
+              )}
+
+              {fleetTab === 'drivers' && (
+                <>
+                  {allDrivers.length > 0 && (
+                    <div className="tf-search">
+                      <Search size={15} color="var(--text-muted)" />
+                      <input placeholder="Search driver..." value={query} onChange={(e) => setQuery(e.target.value)} />
                     </div>
                   )}
-                  {!ob.tms && eldConnected && (
-                    <p className="cfm3-note">
-                      No TMS yet — we sync your operation from {ob.eld!.name} and add loads and revenue once your TMS
-                      is connected.
+                  <div className="lc-bar">
+                    <span className="lc-count">{allDrivers.length} drivers will be integrated</span>
+                    <button className="lc-selectall" onClick={() => go('add-driver')}>
+                      <Plus size={13} /> Add driver
+                    </button>
+                  </div>
+                  {allDrivers.length === 0 ? (
+                    <p className="mf-empty">
+                      {sourcesText
+                        ? 'No drivers yet. Invite your drivers by email.'
+                        : "Nothing to do here for now — your drivers come in from your ELD once it's connected."}
                     </p>
+                  ) : (
+                    <div className="tf-scroll lc-list">
+                      {driversShown.map((d) => (
+                        <div key={d.id} className="lc-row static">
+                          <UserPlus size={14} className="lc-drv-icon" />
+                          <span className="lc-id">{d.name}</span>
+                          {d.manual && <span className="cfm-new-chip">Invited</span>}
+                          {d.manual && (
+                            <button
+                              className="lc-undo"
+                              onClick={() =>
+                                onChange({ manualDrivers: ob.manualDrivers.filter((m) => m.id !== d.id) })
+                              }
+                              aria-label={`Remove ${d.name}`}
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </>
               )}
+
+              {fleetTab === 'trailers' && (
+                <>
+                  <p className="cfm-sub">
+                    Trailers let us match each load to the equipment that hauled it. Choose the ones to analyze.
+                  </p>
+                  {selectList(trailersShown, ob.trailers, 'trailers', trailerPool.length)}
+                </>
+              )}
             </div>
-            {foot(
-              ob.syncStarted ? (
-                <button className="btn-pill" onClick={() => go('fuel')}>
-                  Next: Fuel card <ChevronRight size={15} />
-                </button>
-              ) : eldConnected ? (
-                <button
-                  className="btn-pill"
-                  disabled={cabinsMissing || !ob.fleetDone}
-                  onClick={() => {
-                    onChange({ range, rangeDeferred: false })
-                    onStartSync(range)
-                    go('fuel')
-                  }}
-                >
-                  <Play size={14} /> Start sync
-                </button>
-              ) : eldBlocked ? (
-                <button
-                  className="btn-pill"
-                  onClick={() => {
-                    onChange({ range, rangeDeferred: false })
-                    go('fuel')
-                  }}
-                >
-                  Save and continue <ChevronRight size={15} />
-                </button>
-              ) : (
-                <button className="btn-pill" onClick={() => go('eld')}>
-                  Connect your ELD <ChevronRight size={15} />
-                </button>
-              ),
-              !ob.syncStarted && eldBlocked ? (
-                <button
-                  className="btn-text"
-                  onClick={() => {
-                    onChange({ range: null, rangeDeferred: true })
-                    go('fuel')
-                  }}
-                >
-                  Decide later
-                </button>
-              ) : !ob.syncStarted && eldConnected && !ob.fleetDone ? (
-                <span className="cfm-foot-msg">Review your cabins, drivers and trailers first</span>
-              ) : undefined,
-            )}
+
+            {fleetTab === 'cabins' &&
+              foot(
+                <button className="btn-pill" disabled={cabinsMissing} onClick={() => openTab('drivers')}>
+                  Next: Drivers <ChevronRight size={15} />
+                </button>,
+                cabinsMissing ? <span className="cfm-foot-msg">Select at least one cabin</span> : undefined,
+              )}
+            {fleetTab === 'drivers' &&
+              foot(
+                <button className="btn-pill" onClick={() => openTab('trailers')}>
+                  Next: Trailers <ChevronRight size={15} />
+                </button>,
+                undefined,
+                ['Cabins', () => openTab('cabins')],
+              )}
+            {fleetTab === 'trailers' &&
+              foot(
+                ob.syncStarted ? (
+                  <button className="btn-pill" onClick={() => go('fuel')}>
+                    Next: Fuel card <ChevronRight size={15} />
+                  </button>
+                ) : eldConnected ? (
+                  <button
+                    className="btn-pill"
+                    disabled={cabinsMissing}
+                    onClick={() => {
+                      saveFleet({ range, rangeDeferred: false })
+                      onStartSync(range)
+                      go('fuel')
+                    }}
+                  >
+                    <Play size={14} /> Start sync
+                  </button>
+                ) : eldBlocked ? (
+                  <button
+                    className="btn-pill"
+                    onClick={() => {
+                      saveFleet({ range, rangeDeferred: false })
+                      go('fuel')
+                    }}
+                  >
+                    Save and continue <ChevronRight size={15} />
+                  </button>
+                ) : (
+                  <button className="btn-pill" onClick={() => go('eld')}>
+                    Connect your ELD <ChevronRight size={15} />
+                  </button>
+                ),
+                !ob.syncStarted && eldConnected && cabinsMissing ? (
+                  <span className="cfm-foot-msg">Select at least one cabin</span>
+                ) : !ob.syncStarted && eldBlocked ? (
+                  <button
+                    className="btn-text"
+                    onClick={() => {
+                      saveFleet({ range: null, rangeDeferred: true })
+                      go('fuel')
+                    }}
+                  >
+                    Decide later
+                  </button>
+                ) : undefined,
+                ['Drivers', () => openTab('drivers')],
+              )}
           </>
+        )}
+
+        {/* ---------- Manual equipment / drivers (same forms as My Company) ---------- */}
+        {step === 'add-cab' && (
+          <div className="modal-body">
+            <AddCabForm
+              takenNames={cabinPool}
+              onCancel={() => openTab('cabins')}
+              onAdd={(cab) => {
+                onChange({ manualCabins: [...ob.manualCabins, cab], cabins: [...ob.cabins, cab.name] })
+                openTab('cabins')
+              }}
+            />
+          </div>
+        )}
+        {step === 'add-trailer' && (
+          <div className="modal-body">
+            <AddTrailerForm
+              takenNames={trailerPool}
+              onCancel={() => openTab('trailers')}
+              onAdd={(t) => {
+                onChange({ manualTrailers: [...ob.manualTrailers, t], trailers: [...ob.trailers, t.name] })
+                openTab('trailers')
+              }}
+            />
+          </div>
+        )}
+        {step === 'add-driver' && (
+          <div className="modal-body">
+            <AddDriverForm
+              takenEmails={ob.manualDrivers.map((d) => d.name)}
+              onCancel={() => openTab('drivers')}
+              onAdd={({ email }) => {
+                onChange({ manualDrivers: [...ob.manualDrivers, { id: `DRV-NEW-${Date.now()}`, name: email }] })
+                openTab('drivers')
+              }}
+            />
+          </div>
         )}
 
         {/* ---------- Fuel card (last step: finishing closes the wizard) ---------- */}
