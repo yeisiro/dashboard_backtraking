@@ -5,6 +5,7 @@ import {
   type OnboardingRequest,
   isOpenRequest,
   type OnboardingState,
+  labelForPeriod,
 } from '../data'
 import type { SyncState } from './ConnectFleetModal'
 import type { WizardTarget } from './ConnectFleetV2'
@@ -12,7 +13,7 @@ import type { WizardTarget } from './ConnectFleetV2'
 // V3 setup guide for new accounts. Opens expanded right after sign-up and is
 // the interactive path into Connect Fleet: the main button resumes the wizard
 // at the first pending step and every item opens the wizard straight at that
-// step. It can be minimized to a "Setup x/5" pill (the standing reminder) but
+// step. It can be minimized to a "Setup x/4" pill (the standing reminder) but
 // not closed until the minimum is done. After the sync it switches to what's
 // still pending and what the org is missing because of it.
 
@@ -65,23 +66,23 @@ export function setupItems(ob: OnboardingState): Item[] {
       need: 'API token and company subdomain from Datatruck',
     },
     {
+      // V3 (2026-11-24): the fleet step ends with the data range and starts the
+      // sync itself, so there's no separate "Start your sync" item anymore.
       key: 'fleet',
-      label: 'Choose your fleet & data range',
-      state: !(ob.fleetDone && (ob.range || ob.rangeDeferred))
-        ? 'todo'
-        : ob.fleetDeferred || ob.rangeDeferred
+      label: 'Choose your fleet & start your sync',
+      state: ob.syncStarted
+        ? 'done'
+        : ob.fleetDone && eldBlocked && (ob.range || ob.rangeDeferred)
           ? 'pending'
-          : 'done',
-      note: !(ob.fleetDone && (ob.range || ob.rangeDeferred))
-        ? undefined
-        : ob.fleetDeferred
-          ? 'Comes in from your ELD once it’s connected'
-          : ob.rangeDeferred
-            ? `${ob.cabins.length} cabins · range set when your ELD connects`
-            : `${ob.cabins.length} cabins`,
+          : 'todo',
+      note: ob.syncStarted
+        ? `${ob.cabins.length} cabins · ${labelForPeriod(ob.range ?? '3m')}`
+        : ob.fleetDone && eldBlocked && (ob.range || ob.rangeDeferred)
+          ? 'Syncs as soon as your ELD is connected'
+          : undefined,
       target: ob.fleetDone ? 'range' : 'fleet',
       minutes: 3,
-      why: 'Pick the trucks, drivers and trailers to analyze and how much history to pull.',
+      why: 'Pick the trucks, drivers and trailers to analyze, how much history to pull, and start the sync.',
     },
     {
       key: 'fuel',
@@ -95,15 +96,6 @@ export function setupItems(ob: OnboardingState): Item[] {
       target: 'fuel',
       minutes: 1,
       why: 'Fuel savings and leakage are calculated with your card’s stations and discounts.',
-    },
-    {
-      key: 'sync',
-      label: 'Start your sync',
-      state: ob.syncStarted ? 'done' : eldBlocked ? 'blocked' : 'todo',
-      note: eldBlocked && !ob.syncStarted ? 'Waiting for your ELD to be connected' : undefined,
-      target: 'review',
-      minutes: 1,
-      why: 'Review what you connected and start bringing in your operation.',
     },
   ]
 }
@@ -142,7 +134,8 @@ export default function SetupGuide({
   const txRequested = ob.transactionsContact || requests.some((r) => r.type === 'transactions')
   const openRequests = requests.filter(isOpenRequest).length
   const syncing = !!sync && !sync.done
-  const minimumDone = ob.syncStarted
+  // The guide can close once the sync started and every step is covered.
+  const minimumDone = ob.syncStarted && items.every((i) => i.state !== 'todo')
   const allSet = minimumDone && gaps.length === 0
 
   // The next thing to do: first uncovered item (the review once all are covered).
@@ -217,13 +210,13 @@ export default function SetupGuide({
         </p>
 
         {/* The next step, front and center: what it is, why, how long and what to have at hand. */}
-        {!ob.syncStarted && (next || !eldBlocked) && (
+        {!minimumDone && next && (
           <div className="sg-next">
             <span className="sg-next-kicker">
               {resume ? 'Pick up where you left off' : covered === 0 ? 'Start here' : 'Next step'}
             </span>
             <span className="sg-next-title">{next ? next.label : 'Start your sync'}</span>
-            <span className="sg-next-why">{next ? next.why : items[4].why}</span>
+            <span className="sg-next-why">{next ? next.why : 'Start bringing in your operation.'}</span>
             <span className="sg-next-meta">
               <Clock size={12} /> ~{next ? next.minutes : 1} min
               {next?.need && (
@@ -232,8 +225,8 @@ export default function SetupGuide({
                 </>
               )}
             </span>
-            <button className="sg-cta" onClick={() => onOpenWizard(next ? next.target : 'review')}>
-              {next ? (covered === 0 ? 'Connect your fleet' : 'Continue setup') : 'Review and start sync'}{' '}
+            <button className="sg-cta" onClick={() => onOpenWizard(next.target)}>
+              {covered === 0 ? 'Connect your fleet' : 'Continue setup'}{' '}
               <ArrowRight size={15} />
             </button>
             {covered === 0 && <span className="sg-next-foot">Your progress is saved — stop anytime and come back.</span>}

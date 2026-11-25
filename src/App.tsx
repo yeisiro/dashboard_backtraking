@@ -3,7 +3,8 @@ import Sidebar, { type View, type Version, type V3Page } from './components/Side
 import SignupV3, { type SignupAccount } from './components/SignupV3'
 import SetupGuide, { onboardingGaps, setupItems } from './components/SetupGuide'
 import { SetupWelcome, SampleBanner } from './components/SetupNudges'
-import ConnectFleetV2, { type WizardTarget } from './components/ConnectFleetV2'
+import { type WizardTarget } from './components/ConnectFleetV2'
+import ConnectFleetV3 from './components/ConnectFleetV3'
 import MyCompanyV3, { type CompanyManageTab } from './components/MyCompanyV3'
 import ManageFleetModal from './components/ManageFleetModal'
 import Header from './components/Header'
@@ -212,9 +213,12 @@ export default function App() {
     setNotice(REQUEST_NOTICE[type])
   }
 
-  const startOnboardingSync = (ob: OnboardingState = onboarding) => {
-    linkFleet(ob.cabins, DRIVER_POOL.map((d) => d.id), ob.range ?? '3m', ob.manualDrivers)
-    patchOnboarding({ syncStarted: true })
+  // `range` comes from the V3 Fleet step, which starts the sync in the same
+  // click that saves the range (the state update isn't visible here yet).
+  const startOnboardingSync = (ob: OnboardingState = onboarding, range?: PeriodKey) => {
+    const r = range ?? ob.range ?? '3m'
+    linkFleet(ob.cabins, DRIVER_POOL.map((d) => d.id), r, ob.manualDrivers)
+    patchOnboarding({ syncStarted: true, range: r, rangeDeferred: false })
   }
 
   // Prototype stand-in for the efRouting team closing every open request
@@ -320,7 +324,7 @@ export default function App() {
     // ELD/TMS now connected: sync the range the org already picked. If the
     // sync never started (ELD was the blocker) and the rest is done, start it.
     const sourceResolved = pendingRequests.some((r) => r.type === 'eld' || r.type === 'tms')
-    if (sourceResolved && next.eld?.status === 'connected' && next.fleetDone && next.range && next.fuelCard) {
+    if (sourceResolved && next.eld?.status === 'connected' && next.fleetDone && next.range && (next.fuelCard || version === 'v3')) {
       if (next.syncStarted) {
         const to = startOfDayLocal(new Date())
         runSyncRange(new Date(to.getFullYear(), to.getMonth() - monthsForPeriod(next.range), to.getDate()), to)
@@ -562,7 +566,7 @@ export default function App() {
               onOnboardingChange={patchOnboarding}
               requests={requests}
               onRequest={addRequest}
-              onStartOnboardingSync={() => startOnboardingSync()}
+              onStartOnboardingSync={(r) => startOnboardingSync(onboarding, r)}
               v3={version === 'v3'}
               wizardTarget={wizardTarget}
               onWizardTargetHandled={clearWizardTarget}
@@ -714,19 +718,18 @@ export default function App() {
         )}
         {/* V3 · My Company hosts its own wizard and Manage Fleet. */}
         {companyWizard && (
-          <ConnectFleetV2
+          <ConnectFleetV3
             ob={{ ...EMPTY_ONBOARDING, ...onboarding }}
             onChange={patchOnboarding}
             requests={requests}
             onRequest={addRequest}
             onConnectIntegration={connectIntegration}
-            onStartSync={() => startOnboardingSync()}
+            onStartSync={(r) => startOnboardingSync(onboarding, r)}
             sync={sync}
             onClose={() => {
               setCompanyWizard(null)
               onWizardClosed()
             }}
-            v3
             initialStep={companyWizard.at}
           />
         )}

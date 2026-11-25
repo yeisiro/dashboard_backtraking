@@ -1,4 +1,4 @@
-import { ArrowRight, KeyRound, Cable, Truck, Play, Eye, Clock, Loader2 } from 'lucide-react'
+import { ArrowRight, KeyRound, Cable, Truck, Fuel, Eye, Clock, Loader2 } from 'lucide-react'
 import type { OnboardingState } from '../data'
 import type { SyncState } from './ConnectFleetModal'
 import type { WizardTarget } from './ConnectFleetV2'
@@ -14,8 +14,8 @@ import { setupItems } from './SetupGuide'
 
 const STEPS = [
   { icon: <Cable size={16} />, label: 'Connect your ELD and TMS', min: 4 },
-  { icon: <Truck size={16} />, label: 'Choose your fleet and fuel card', min: 4 },
-  { icon: <Play size={16} />, label: 'Start your sync', min: 1 },
+  { icon: <Truck size={16} />, label: 'Choose your fleet and start your sync', min: 3 },
+  { icon: <Fuel size={16} />, label: 'Pick your fuel card', min: 1 },
 ]
 
 export function SetupWelcome({
@@ -36,7 +36,7 @@ export function SetupWelcome({
         <h2 className="sw-title">Welcome, {firstName}. Let&apos;s bring in your own operation.</h2>
         <p className="sw-sub">
           The dashboard behind this shows a sample fleet. Connect yours and it starts filling with your own trucks,
-          loads and fuel in about <b>10 minutes</b>.
+          loads and fuel in about <b>8 minutes</b>.
         </p>
 
         <ol className="sw-steps">

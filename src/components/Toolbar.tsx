@@ -7,6 +7,7 @@ import DateFilter from './DateFilter'
 import DeadheadFilter, { type DeadheadMode } from './DeadheadFilter'
 import ConnectFleetModal, { type SyncState } from './ConnectFleetModal'
 import ConnectFleetV2, { type WizardTarget } from './ConnectFleetV2'
+import ConnectFleetV3 from './ConnectFleetV3'
 import ManageFleetModal from './ManageFleetModal'
 import { setupItems } from './SetupGuide'
 import RefreshButton from './RefreshButton'
@@ -118,7 +119,7 @@ export default function Toolbar({
   onOnboardingChange?: (patch: Partial<OnboardingState>) => void
   requests?: OnboardingRequest[]
   onRequest?: (type: RequestType, detail: string) => void
-  onStartOnboardingSync?: () => void
+  onStartOnboardingSync?: (range?: PeriodKey) => void
   // V3: integration consent + the setup guide opening the wizard at a step.
   v3?: boolean
   wizardTarget?: WizardTarget | null
@@ -150,6 +151,7 @@ export default function Toolbar({
     v3 && onboarding && !onboarding.syncStarted
       ? setupItems({ ...EMPTY_ONBOARDING, ...onboarding }).filter((i) => i.state !== 'todo' && i.state !== 'blocked').length
       : null
+  const setupTotal = setupItems({ ...EMPTY_ONBOARDING, ...(onboarding ?? {}) }).length
 
   return (
     <div className="toolbar">
@@ -199,13 +201,29 @@ export default function Toolbar({
               }}
             >
               Connect Fleet
-              {setupCovered !== null ? <span className="cf-count">{setupCovered}/5</span> : <Plus size={15} />}
+              {setupCovered !== null ? <span className="cf-count">{setupCovered}/{setupTotal}</span> : <Plus size={15} />}
             </button>
           )
         )}
       </div>
 
-      {showConnect && isV2 && onboarding && (
+      {showConnect && isV2 && onboarding && v3 && (
+        <ConnectFleetV3
+          ob={{ ...EMPTY_ONBOARDING, ...onboarding }}
+          onChange={(patch) => onOnboardingChange?.(patch)}
+          requests={requests}
+          onRequest={(type, detail) => onRequest?.(type, detail)}
+          onConnectIntegration={onConnectIntegration}
+          onStartSync={(r) => onStartOnboardingSync?.(r)}
+          sync={sync}
+          onClose={() => {
+            setShowConnect(false)
+            onWizardClosed?.()
+          }}
+          initialStep={openAt}
+        />
+      )}
+      {showConnect && isV2 && onboarding && !v3 && (
         <ConnectFleetV2
           // Defaults fill any field an older in-memory state (hot reload) lacks.
           ob={{ ...EMPTY_ONBOARDING, ...onboarding }}
