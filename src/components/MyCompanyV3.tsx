@@ -30,8 +30,10 @@ import {
   ArrowRight,
   ChevronDown,
   AlertTriangle,
+  Lock,
 } from 'lucide-react'
 import { AddCabForm, AddTrailerForm, AddDriverForm } from './EquipmentForms'
+import { FuelDataRows, FuelDataModal, type FuelData, type FuelFileKind } from './FuelDataV3'
 import type { WizardTarget } from './ConnectFleetV2'
 import { planLabel, type SignupAccount } from './SignupV3'
 import {
@@ -293,6 +295,7 @@ function Shell({ onClose, children }: { onClose: () => void; children: ReactNode
 // ── Fuel cards modal (production "Add fuel cards", one active card) ──
 function FuelCardsModal({
   ob,
+  privateCard,
   fuelType,
   onFuelType,
   onChange,
@@ -300,6 +303,7 @@ function FuelCardsModal({
   onClose,
 }: {
   ob: OnboardingState
+  privateCard: string | null
   fuelType: string
   onFuelType: (t: string) => void
   onChange: (patch: Partial<OnboardingState>) => void
@@ -366,12 +370,17 @@ function FuelCardsModal({
               <button className="mc-fc-add" onClick={() => setView('add')}>
                 <Plus size={14} /> Add New Fuel Card
               </button>
-              {FUEL_CARD_CATALOG.map((c) => {
+              {[...(privateCard ? [{ name: privateCard }] : []), ...FUEL_CARD_CATALOG].map((c) => {
                 const on = sel === c.name
                 return (
                   <button key={c.name} className="mc-fc-row" onClick={() => setSel(c.name)} role="radio" aria-checked={on}>
                     <span className={`mc-switch ${on ? 'on' : ''}`} />
                     <span className="mc-fc-name">{c.name}</span>
+                    {c.name === privateCard && (
+                      <span className="mc-pill green">
+                        <Lock size={10} /> Private · your discounts
+                      </span>
+                    )}
                     {c.name === 'efRouting' && ob.efroutingCardRequested && (
                       <span className="mc-pill blue">Card requested</span>
                     )}
@@ -478,7 +487,8 @@ interface Props {
   onAddDrivers: (extra: FleetDriver[]) => void
   onOpenWizard: (t?: WizardTarget) => void
   onOpenManage: (tab: CompanyManageTab) => void
-  onShareTransactions: () => void
+  fuelData: FuelData
+  onFuelData: (patch: Partial<FuelData>) => void
 }
 
 export default function MyCompanyV3({
@@ -492,7 +502,8 @@ export default function MyCompanyV3({
   onAddDrivers,
   onOpenWizard,
   onOpenManage,
-  onShareTransactions,
+  fuelData,
+  onFuelData,
 }: Props) {
   const synced = ob.syncStarted
   const [empTab, setEmpTab] = useState<'all' | 'drivers' | 'dispatchers'>('all')
@@ -501,6 +512,7 @@ export default function MyCompanyV3({
   const [eqPage, setEqPage] = useState(0)
   const [onlyUnassigned, setOnlyUnassigned] = useState(false)
   const [modal, setModal] = useState<null | 'fuel' | 'add-cab' | 'add-trailer' | 'add-driver'>(null)
+  const [fuelFile, setFuelFile] = useState<FuelFileKind | null>(null)
   const [fuelType, setFuelType] = useState('Diesel')
   const [docs, setDocs] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState<string | null>(null)
@@ -589,7 +601,6 @@ export default function MyCompanyV3({
   // ---------- Requests ----------
   const open = requests.filter(isOpenRequest)
   const reqOf = (t: RequestType) => [...requests].reverse().find((r) => r.type === t)
-  const txReq = reqOf('transactions')
   const lastSync = fleet.length ? fleet.reduce((a, c) => (c.syncedTo > a ? c.syncedTo : a), fleet[0].syncedTo) : null
 
   const sourceRow = (type: 'eld' | 'tms') => {
@@ -789,6 +800,11 @@ export default function MyCompanyV3({
             {ob.fuelCard?.kind === 'catalog' && (
               <div className="mc-fc">
                 <span>{ob.fuelCard.name}</span>
+                {ob.fuelCard.name === fuelData.privateCard && (
+                  <span className="mc-pill green">
+                    <Lock size={10} /> Private
+                  </span>
+                )}
                 {ob.fuelCard.name === 'efRouting' && ob.efroutingCardRequested && reqOf('efrouting-card')?.status !== 'completed' && (
                   <span className="mc-pill blue">Card requested</span>
                 )}
@@ -808,29 +824,8 @@ export default function MyCompanyV3({
                 </div>
               </>
             )}
-            {/* Fuel transactions: the optional step, tracked right next to the card. */}
-            <div className="mc-tx">
-              <Receipt size={15} />
-              <div>
-                <span className="mc-int-name">Fuel transactions</span>
-                <span className="mc-int-sub">
-                  {!txReq
-                    ? 'Not shared · fuel spend is estimated from your ELD (~95%)'
-                    : txReq.status === 'completed'
-                      ? 'Shared · exact fuel spend per transaction'
-                      : txReq.status === 'in-review'
-                        ? 'In review · we’re setting it up with you'
-                        : 'Request sent · we’ll reach out to coordinate it'}
-                </span>
-              </div>
-              {!txReq ? (
-                <button className="mc-btn" onClick={onShareTransactions}>
-                  Contact me
-                </button>
-              ) : (
-                <span className={`mc-pill ${STATUS_TONE[txReq.status] || 'yellow'}`}>{STATUS_LABEL[txReq.status]}</span>
-              )}
-            </div>
+            {/* Discounted prices and transactions, self-served (S127·AP·1). */}
+            <FuelDataRows data={fuelData} onOpen={setFuelFile} />
           </section>
         </div>
 
@@ -983,11 +978,23 @@ export default function MyCompanyV3({
       {modal === 'fuel' && (
         <FuelCardsModal
           ob={ob}
+          privateCard={fuelData.privateCard}
           fuelType={fuelType}
           onFuelType={setFuelType}
           onChange={onChange}
           onRequest={onRequest}
           onClose={() => setModal(null)}
+        />
+      )}
+      {fuelFile && (
+        <FuelDataModal
+          kind={fuelFile}
+          data={fuelData}
+          company={account.company}
+          activeCard={ob.fuelCard?.kind === 'catalog' ? ob.fuelCard.name : null}
+          onChange={onFuelData}
+          onUseCard={(name) => onChange({ fuelCard: { kind: 'catalog', name } })}
+          onClose={() => setFuelFile(null)}
         />
       )}
       {modal === 'add-cab' && (

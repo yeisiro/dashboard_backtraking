@@ -9623,3 +9623,98 @@ div.lc-row.static { cursor: default; }
   .cfm3-steps .cfm-step-label { display: none; }
   .cfm3-back { padding-right: 10px; }
 }
+
+/* ================= V3 · My Company → Your fuel data (S127·AP·1, 2026-12-17) ================= */
+.fd { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fd-title { font-size: 12px; color: var(--text-muted); margin-bottom: 2px; }
+.fd-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); text-align: left; }
+.fd-row:hover { background: var(--surface-2); }
+.fd-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(96, 165, 250, 0.12); color: var(--blue); flex-shrink: 0; }
+.fd-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.fd-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+.fd-row .mc-int-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-int-status.warn { color: var(--yellow); }
+.mc-int-status.warn i { background: var(--yellow); }
+.mc-pill svg { vertical-align: -1px; margin-right: 2px; }
+
+.fd-modal { width: 560px; max-width: calc(100vw - 32px); }
+.fd-body { display: flex; flex-direction: column; gap: 14px; max-height: min(72vh, 720px); overflow-y: auto; }
+.fd-why { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+.fd-hint { display: block; margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
+.fd-reqlink { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--yellow); }
+.fd-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid var(--border); }
+.fd-sec-title { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--text); }
+.fd-sec-title svg { color: #74c2c7; }
+.fd-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px; border-radius: 10px; border: 1.5px dashed var(--border-strong); color: var(--text-dim); text-align: center; }
+.fd-drop:hover { border-color: #74c2c7; background: rgba(116, 194, 199, 0.05); }
+.fd-drop svg { color: #74c2c7; }
+.fd-drop b { font-size: 13px; color: var(--text); font-weight: 600; }
+.fd-drop span { font-size: 11.5px; color: var(--text-muted); }
+.fd-drop.busy { border-style: solid; cursor: default; }
+.fd-drop.sm { padding: 12px; }
+.fd-review { display: flex; flex-direction: column; gap: 10px; }
+.fd-review-file, .fd-last-file { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); }
+.fd-review-file svg, .fd-last-file svg { color: var(--green); }
+.fd-counts { display: flex; gap: 8px; }
+.fd-counts > span { flex: 1; padding: 10px 12px; border-radius: 10px; font-size: 12px; color: var(--text-dim); background: var(--surface-2); }
+.fd-counts b { display: block; font-size: 20px; font-weight: 700; }
+.fd-counts .ok b { color: var(--green); }
+.fd-counts .bad b { color: #e07a72; }
+.fd-rej { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; }
+.fd-rej-row { display: flex; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.fd-rej-row:last-child { border-bottom: 0; }
+.fd-rej-row > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.fd-rej-row b { font-weight: 600; color: var(--text); }
+.fd-rej-row span span { color: var(--text-muted); }
+.fd-rej-n { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: rgba(224, 122, 114, 0.14); color: #e07a72; font-weight: 700; font-size: 11.5px; }
+.fd-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-dim); }
+.fd-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.fd-alert { display: flex; gap: 10px; padding: 11px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
+.fd-alert svg { flex-shrink: 0; margin-top: 1px; }
+.fd-alert b { color: var(--text); font-weight: 600; }
+.fd-alert.warn { background: rgba(230, 180, 80, 0.1); border: 1px solid rgba(230, 180, 80, 0.35); }
+.fd-alert.warn svg { color: var(--yellow); }
+.fd-alert.bad { background: rgba(224, 122, 114, 0.08); border: 1px solid rgba(224, 122, 114, 0.35); }
+.fd-alert.bad svg { color: #e07a72; }
+.fd-last { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--surface-2); }
+.fd-last.bad { background: rgba(224, 122, 114, 0.08); }
+.fd-last-k { font-size: 10.5px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); }
+.fd-last-meta { font-size: 12px; color: var(--text-muted); }
+.fd-last-meta b { font-weight: 600; }
+.fd-last-meta .ok { color: var(--green); }
+.fd-last-meta .bad { color: #e07a72; }
+.fd-last-err { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12px; color: #e07a72; }
+.fd-last-err svg { flex-shrink: 0; margin-top: 2px; }
+.fd-done { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.fd-done-head { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--green); }
+.fd-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(79, 209, 139, 0.3); background: rgba(79, 209, 139, 0.06); font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
+.fd-card > svg { color: var(--green); flex-shrink: 0; }
+.fd-card b { color: var(--text); }
+.fd-card .mc-btn, .fd-card .mc-pill { flex-shrink: 0; }
+.fd-step { font-size: 12px; color: var(--text-dim); }
+.fd-inbox { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; font-weight: 600; color: #74c2c7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.fd-senders { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border-radius: 999px; background: var(--surface-2); font-size: 12px; color: var(--text); }
+.fd-chip button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--text-muted); }
+.fd-chip button:hover { background: var(--surface-3); color: var(--text); }
+.fd-chip.file { align-self: flex-start; }
+.fd-chip.file svg:first-child { color: var(--green); }
+.fd-add { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; border: 1px solid var(--border); }
+.fd-add input { width: 190px; background: transparent; border: 0; outline: 0; font-size: 12px; color: var(--text); }
+.fd-add button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #74c2c7; }
+.fd-add button:hover { background: var(--surface-2); }
+.fd-daily { display: flex; align-items: flex-start; gap: 12px; margin-top: 4px; padding: 12px; border-radius: 10px; background: var(--surface-2); text-align: left; }
+.fd-daily .mc-switch { margin-top: 2px; }
+.fd-daily > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.fd-daily b { font-size: 13px; font-weight: 600; color: var(--text); }
+.fd-daily span span { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.fd-daily.on span span { color: var(--green); }
+.fd-daily:disabled { cursor: not-allowed; }
+.fd-daily:disabled .mc-switch, .fd-daily:disabled b { opacity: 0.45; }
+.fd-reqcard { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--surface-2); }
+.fd-req-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.fd-steps { margin: 6px 0 2px; }
+.fd-use { align-self: flex-start; margin-top: 4px; }
+.fd-last.bad .fd-last-file svg { color: #e07a72; }
+.fd-reqlink.ok { color: var(--green); }
+.field .fd-reqlink { display: flex; }

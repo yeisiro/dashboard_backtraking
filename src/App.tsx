@@ -6,6 +6,7 @@ import { SetupWelcome, SampleBanner } from './components/SetupNudges'
 import { type WizardTarget } from './components/ConnectFleetV2'
 import ConnectFleetV3 from './components/ConnectFleetV3'
 import MyCompanyV3, { type CompanyManageTab } from './components/MyCompanyV3'
+import { EMPTY_FUEL_DATA, fuelDataSim, type FuelData } from './components/FuelDataV3'
 import ManageFleetModal from './components/ManageFleetModal'
 import Header from './components/Header'
 import Toolbar, { type DataTab } from './components/Toolbar'
@@ -336,7 +337,10 @@ export default function App() {
   }
 
   // A brand-new organization: nothing connected, linked or requested.
+  // V3 · My Company fuel data (discounted prices + transactions, S127·AP·1).
+  const [fuelData, setFuelData] = useState<FuelData>(EMPTY_FUEL_DATA)
   const resetOrg = () => {
+    setFuelData(EMPTY_FUEL_DATA)
     setOnboarding(EMPTY_ONBOARDING)
     setRequests([])
     setFleet([])
@@ -519,9 +523,13 @@ export default function App() {
                   onAddDrivers={(extra) => addDrivers([], extra)}
                   onOpenWizard={(at) => setCompanyWizard({ at })}
                   onOpenManage={setCompanyManage}
-                  onShareTransactions={shareTransactions}
+                  fuelData={fuelData}
+                  onFuelData={(p) => setFuelData((d) => ({ ...d, ...p }))}
                 />
-                <div className="fleet-sim">{onboardingSim}</div>
+                <div className="fleet-sim">
+                  {onboardingSim}
+                  {fuelDataSim(fuelData, (p) => setFuelData((d) => ({ ...d, ...p })))}
+                </div>
               </>
             ) : (
             <>
